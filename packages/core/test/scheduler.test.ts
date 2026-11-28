@@ -74,6 +74,19 @@ describe('runPending', () => {
 });
 
 describe('startScheduler', () => {
+  it('passada sem monitor vencido ainda entrega onPass com lista vazia', async () => {
+    const passadas: number[][] = [];
+    const handle = startScheduler(
+      { db, settings: DEFAULT_SETTINGS, ai: nullAiPort(), comparables: localAskingProvider, notify: nullNotifier(), now: () => NOW, adapters: {} },
+      1_000,
+      (summaries) => passadas.push(summaries.map((s) => s.created)),
+    );
+
+    await handle.stop();
+    expect(passadas).toEqual([[]]);
+    expect(nRuns()).toBe(0);
+  });
+
   it('uma passada longa nao se sobrepoe ao tick seguinte e o onPass roda depois dela', async () => {
     let buscas = 0;
     const lenta: SourceAdapter = {

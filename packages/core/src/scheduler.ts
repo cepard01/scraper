@@ -37,7 +37,9 @@ export function startScheduler(
     busy = true;
     try {
       const summaries = await runPending(deps);
-      if (summaries.length > 0) onPass?.(summaries);
+      // O health check do worker roda aqui inclusive quando nenhum monitor
+      // venceu: "zero novos" é justamente o sinal que ele precisa observar.
+      onPass?.(summaries);
     } finally { busy = false; }
   };
   const tick = (): Promise<void> => {
