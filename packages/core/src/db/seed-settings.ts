@@ -118,12 +118,18 @@ function assertPatchPct(patch: Partial<Settings>): void {
   for (const [key, value] of Object.entries(patch.platformFeePct ?? {})) bounded(`platformFeePct.${key}`, value);
 }
 
-/** Atualiza um subconjunto de settings, preservando o resto e validando o resultado. */
+/**
+ * Atualiza um subconjunto de settings, preservando o resto e validando o resultado.
+ * Só as chaves presentes no patch são gravadas: o worker escreve aiPaused e
+ * lastDigestAt no mesmo SQLite, e reescrever tudo aqui faria um save do painel
+ * reverter pausa por orçamento/circuito e reenviar o digest.
+ */
 export function setSettings(db: Db, patch: Partial<Settings>): Settings {
   assertPatchPct(patch);
   const next = parse({ ...loadSettings(db), ...patch });
   const now = new Date();
-  for (const { key, value } of settingsToRows(next)) {
+  for (const key of Object.keys(patch) as Array<keyof Settings>) {
+    const value = JSON.stringify(next[key]);
     db.run(sql`insert into setting (key, value, updated_at) values (${key}, ${value}, ${now.getTime()})
               on conflict(key) do update set value = excluded.value, updated_at = excluded.updated_at`);
   }
