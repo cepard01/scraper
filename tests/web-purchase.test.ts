@@ -47,7 +47,6 @@ describe('recordPurchaseAction', () => {
 
     const fd = new FormData();
     fd.set('listingId', String(listing.id));
-    fd.set('fingerprintId', String(fp.id));
     fd.set('label', 'iPhone 12 128GB');
     fd.set('category', 'celular');
     fd.set('paid', '980,00');
