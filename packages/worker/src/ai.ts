@@ -18,6 +18,8 @@ export function createWorkerAi(opts: {
   post: HttpPost;
   omniRoute: { baseUrl: string; apiKey: string | null };
   clock?: () => Date;
+  sleep?: (ms: number) => Promise<void>;
+  baseDelayMs?: number;
 }): WorkerAi {
   if (opts.omniRoute.apiKey === null) return { ai: nullAiPort(), configured: false };
 
@@ -27,6 +29,8 @@ export function createWorkerAi(opts: {
     baseUrl: opts.omniRoute.baseUrl,
     apiKey: opts.omniRoute.apiKey,
     clock: opts.clock ?? (() => new Date()),
+    sleep: opts.sleep,
+    baseDelayMs: opts.baseDelayMs,
     limits: opts.settings.aiDailyLimits,
     ...dbAiPorts(opts.db),
     onState: (state) => {
