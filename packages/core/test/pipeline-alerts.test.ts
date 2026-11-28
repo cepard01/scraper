@@ -6,6 +6,7 @@ import { nullAiPort } from '../src/ai-port';
 import { localAskingProvider } from '../src/valuation/comparables';
 import { createMonitor } from '../src/db/repo/monitors';
 import { upsertFromSource } from '../src/db/repo/listings';
+import { actions } from '../src/repo/actions';
 import { getOrCreateFingerprint } from '../src/db/repo/fingerprints';
 import { dealAlerts, opportunities, valuations, listings } from '../src/db/schema';
 import type { AlertMessage, NotifyPort } from '../src/notify-port';
@@ -110,6 +111,46 @@ describe('alerta de negócio no pipeline', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.channel).toBe('ntfy');
     expect(sent[0]!.alertedAtCents).toBe(250_000);
+  });
+
+  it('repricing não ressuscita item comprado pelo operador', async () => {
+    seedComparables(15, 400_000);
+    const monitorId = createMonitor(db, { label: 'q', source: 'olx', query: 'iphone 12', category: 'celular', params: {}, intervalMinutes: 30 });
+    const { port, calls } = notifier();
+    const deps = depsOf(adapter([li('comprado-1', 250_000)]), port);
+    const m = monitor(monitorId, { minSamples: 5 });
+
+    expect((await runMonitor(deps, m)).alerts).toBe(1);
+    const row = db.select().from(listings).all().find((l) => l.externalId === 'comprado-1')!;
+    expect(actions.markBought(db, { listingId: row.id })).toEqual({ ok: true });
+
+    // O anúncio baixou de preço; o upsert preserva 'bought', mas a passada não
+    // pode valorar de novo, mudar o status nem entregar outro push.
+    const depsRepriced = depsOf(adapter([li('comprado-1', 230_000)]), port);
+    const second = await runMonitor(depsRepriced, m);
+
+    expect(second.repriced).toBe(1);
+    expect(second.alerts).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(db.select().from(listings).where(eq(listings.id, row.id)).get()?.status).toBe('bought');
+  });
+
+  it('repricing não ressuscita item ignorado pelo operador', async () => {
+    seedComparables(15, 400_000);
+    const monitorId = createMonitor(db, { label: 'q', source: 'olx', query: 'iphone 12', category: 'celular', params: {}, intervalMinutes: 30 });
+    const { port, calls } = notifier();
+    const m = monitor(monitorId, { minSamples: 5 });
+
+    expect((await runMonitor(depsOf(adapter([li('ignorado-1', 250_000)]), port), m)).alerts).toBe(1);
+    const row = db.select().from(listings).all().find((l) => l.externalId === 'ignorado-1')!;
+    expect(actions.markIgnored(db, { listingId: row.id })).toEqual({ ok: true });
+
+    const second = await runMonitor(depsOf(adapter([li('ignorado-1', 230_000)]), port), m);
+
+    expect(second.repriced).toBe(1);
+    expect(second.alerts).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(db.select().from(listings).where(eq(listings.id, row.id)).get()?.status).toBe('ignored');
   });
 
   it('cold start usa o teto manual mesmo com gate por amostra insuficiente', async () => {
