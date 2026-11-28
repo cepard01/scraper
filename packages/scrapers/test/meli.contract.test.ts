@@ -141,6 +141,21 @@ describe('meli adapter', () => {
     expect(raws.map((r) => r.externalId)).toEqual(['MLB1111111111']);
   });
 
+  it('pagina com itens so de outro UF nao encerra a varredura', async () => {
+    const calls: Call[] = []; const gaps: number[] = [];
+    const outroUf = { ...item, address: { state: { id: 'BR-SP' } } };
+    const doUf = { ...item, id: 'MLB2222222222', address: { state: { id: 'BR-PR' } } };
+    const raws = await adapterDe([
+      { status: 200, body: corpo([outroUf]) },
+      { status: 200, body: corpo([doUf]) },
+    ], calls, gaps).search({ ...monitor, params: { pages: 2, uf: 'PR' } }, new Date());
+
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.url).toContain(`offset=${LIMIT}`);
+    expect(gaps).toHaveLength(1);
+    expect(raws.map((r) => r.externalId)).toEqual(['MLB2222222222']);
+  });
+
   it('uf sem estado no payload confia no filtro da API em vez de descartar', async () => {
     const calls: Call[] = []; const gaps: number[] = [];
     const semEndereco = { ...item, id: 'MLB9999999999', address: undefined };
