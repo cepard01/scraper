@@ -262,7 +262,10 @@ interface JsonLdProduct {
 }
 
 const metaContent = (html: string, property: string): string | null => {
-  const re = new RegExp(`<meta[^>]+(?:property|name)=["']${property}["'][^>]+content=["']([^"']+)["']`, 'i');
+  // A ordem dos atributos não é contrato em HTML. O lookahead exige a chave
+  // og:* na mesma tag, mas deixa o content vir antes ou depois dela.
+  const key = property.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  const re = new RegExp(`<meta\\b(?=[^>]*\\b(?:property|name)=["']${key}["'])[^>]*\\bcontent=["']([^"']+)["']`, 'i');
   return html.match(re)?.[1] ?? null;
 };
 

@@ -182,6 +182,20 @@ describe('parseOlxDetailPage', () => {
     }
   });
 
+  it('meta com content antes de property supre url, titulo e capa', () => {
+    const html = `<html><head>
+      <meta content="https://img.olx.com.br/cover.jpg" property="og:image"/>
+      <meta content="https://x/anuncio/9" property="og:url"/>
+      <meta content="Titulo via og" property="og:title"/>
+      <script type="application/ld+json">${JSON.stringify({ '@type': 'Product', identifier: '9', offers: { price: '100' } })}</script>
+    </head></html>`;
+    const ad = parseOlxDetailPage(html, '9');
+    expect(ad?.title).toBe('Titulo via og');
+    expect(ad?.url).toBe('https://x/anuncio/9');
+    expect(ad?.imageUrls).toContain('https://img.olx.com.br/cover.jpg');
+    expect(ad?.priceCents).toBe(10_000);
+  });
+
   it('image como string ou ImageObject não derruba o parse', () => {
     const stringImage = parseOlxDetailPage(jsonLd({ image: 'https://img/x.jpg', offers: { price: '4300' } }), '1');
     expect(stringImage?.imageUrls).toContain('https://img/x.jpg');
