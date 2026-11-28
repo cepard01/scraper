@@ -7,6 +7,8 @@ import { extractProduct } from '@brique/core/product';
 import { getOrCreateFingerprint } from '@brique/core/db/repo/fingerprints';
 import { DAY1 } from '../tests/feed/day1';
 
+try { process.loadEnvFile(); } catch { /* systemd já trouxe o ambiente */ }
+
 const cfg = loadConfig();
 const { db } = openDb(cfg.sqlitePath);
 migrateDb(db);
