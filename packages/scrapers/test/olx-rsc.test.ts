@@ -182,6 +182,27 @@ describe('parseOlxDetailPage', () => {
     }
   });
 
+  it('bloco de recomendacao anterior nao sequestra titulo, preco e cidade do detalhe', () => {
+    const html = `<script>window.__RECOS__={"listId":999,"state":"SP","municipality":"Sao Paulo","subject":"Galaxy S9","priceValue":"R$ 100"};</script>
+<script type="application/ld+json">{"@type":"Product","identifier":1546860872,"name":"iPhone 15","url":"https://x/1546860872","offers":{"price":"4300"}}</script>`;
+    const ad = parseOlxDetailPage(html, '1546860872');
+    expect(ad).toMatchObject({
+      externalId: '1546860872', title: 'iPhone 15', priceRaw: 'R$ 4300', priceCents: 430_000,
+    });
+    expect(ad?.city).toBeNull();
+    expect(ad?.uf).toBeNull();
+  });
+
+  it('detalhe ao lado da busca usa os campos do anuncio pedido', () => {
+    const detail = readFileSync('tests/fixtures/olx/detail-1546860872.html', 'utf8');
+    const search = readFileSync('tests/fixtures/olx/search-rsc-2026-11.html', 'utf8');
+    const ad = parseOlxDetailPage(search + '\n' + detail, '1546860872');
+    expect(ad).toMatchObject({
+      externalId: '1546860872', title: 'iPhone 15 pro Max 256GB - Grafite',
+      priceRaw: 'R$ 4.300', priceCents: 430_000, city: 'Manaus', uf: 'AM',
+    });
+  });
+
   it('meta com content antes de property supre url, titulo e capa', () => {
     const html = `<html><head>
       <meta content="https://img.olx.com.br/cover.jpg" property="og:image"/>
