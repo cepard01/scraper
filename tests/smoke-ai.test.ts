@@ -25,7 +25,7 @@ describe('runAiSmoke', () => {
     });
 
     expect(fetches).toBe(5);
-    expect(out.verdict).toBeNull();
+    expect(out.verdict).toMatchObject({ verdict: 'unavailable', reasons: ['ia-failed'] });
     expect(out.ok).toBe(false);
     expect(out.calls).toBe(0);
     expect(out.queued).toBe(1); // cota não gasta, item volta para a fila
