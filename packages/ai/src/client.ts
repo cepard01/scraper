@@ -73,6 +73,7 @@ type AskResult =
 export interface AiClient extends AiTriagePort {
   readonly paused: boolean;
   readonly queued: number;
+  readonly cacheHits: number;
   state(): AiState;
   remaining(task: AiTask): number;
 }
