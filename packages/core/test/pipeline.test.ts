@@ -4,7 +4,7 @@ import { runMonitor } from '../src/pipeline';
 import { nullAiPort } from '../src/ai-port';
 import { nullNotifier } from '../src/notify-port';
 import { localAskingProvider } from '../src/valuation/comparables';
-import { createMonitor } from '../src/db/repo/monitors';
+import { createMonitor, getMonitor, listDue } from '../src/db/repo/monitors';
 import { upsertFromSource } from '../src/db/repo/listings';
 import { getOrCreateFingerprint } from '../src/db/repo/fingerprints';
 import { listShortlistedRanked } from '../src/db/repo/opportunities';
@@ -169,6 +169,23 @@ describe('runMonitor: autoridade da passada', () => {
     expect(summary.fetched).toBe(0);
     expect(summary.outcome).toBe('ok');
     expect(statusOf('vazio-1')).not.toBe('gone');
+  });
+
+  it('adapter que lanca consome a janela de cadencia e registra a falha', async () => {
+    const monitorId = createMonitor(db, { label: 'q-falha', source: 'olx', query: 'q-falha', category: 'celular', params: {}, intervalMinutes: 30 });
+    const quebra: SourceAdapter = {
+      ...fakeAdapter([]),
+      async search() { throw new Error('fonte caiu'); },
+    };
+    const deps = { db, settings: DEFAULT_SETTINGS, adapter: quebra, ai: nullAiPort(), comparables: localAskingProvider, notify: nullNotifier(), now: () => NOW };
+
+    const summary = await runMonitor(deps, monitorRow(monitorId, 'q-falha'));
+
+    expect(summary.outcome).toBe('failed');
+    expect(summary.error).toBe('fonte caiu');
+    expect(getMonitor(db, monitorId)?.lastRunAt?.getTime()).toBe(NOW.getTime());
+    expect(listDue(db, new Date(NOW.getTime() + 29 * 60_000))).toHaveLength(0);
+    expect(listDue(db, new Date(NOW.getTime() + 30 * 60_000)).map((m) => m.id)).toEqual([monitorId]);
   });
 
   it('o seenIds é do monitor, não da fonte: o vizinho do outro monitor fica vivo', async () => {
