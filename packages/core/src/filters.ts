@@ -2,13 +2,13 @@
 // relógio: o pipeline decide o que fazer com o veredito (contar em run.rejected
 // e nunca converter em alerta).
 
-import { wordRe } from './text';
+import { stripSymbols, wordRe } from './text';
 
 export function normalizeTitle(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  // O watch é escrito à mão e o título vem do marketplace: "iPhone-15" e
+  // "iphone 15" precisam casar. Limpar símbolos antes de wordRe mantém os
+  // limites de palavra (ps5 ainda não casa com ps500).
+  return stripSymbols(text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
     .replace(/\s+/g, ' ')
     .trim();
 }
