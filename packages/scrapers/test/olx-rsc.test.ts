@@ -79,6 +79,14 @@ describe('RSC flight', () => {
     expect(ad?.publishedAt).toBe('2025-08-22T13:20:00.000Z');
   });
 
+  it('preco textual parseavel vence price.raw; nao-preco nao herda o numero', () => {
+    const textual = rscAdToAd(makeAd({ priceValue: 'R$ 2.900', price: { raw: 100 } }));
+    expect(textual?.priceRaw).toBe('R$ 2.900');
+    expect(textual?.priceCents).toBe(290_000);
+    expect(rscAdToAd(makeAd({ priceValue: 'Grátis', price: { raw: 100 } }))?.priceCents).toBeUndefined();
+    expect(rscAdToAd(makeAd({ priceValue: 'R$ 5.000.000', price: { raw: 500_000_000 } }))?.priceCents).toBeUndefined();
+  });
+
   it('descarta entradas sem listId, titulo ou url', () => {
     const ads = parseRscAds(flightHtml(adsFlight([
       makeAd(),
