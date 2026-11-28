@@ -269,8 +269,62 @@ const metaContent = (html: string, property: string): string | null => {
   return html.match(re)?.[1] ?? null;
 };
 
+/** Objeto JSON balanceado a partir da posição de atribuição, respeitando strings. */
+function extractObject(text: string, from: number): string | null {
+  let i = from;
+  while (i < text.length && text[i] !== '{') i++;
+  if (i >= text.length) return null;
+  const start = i;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === '\\') esc = true;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') inStr = true;
+    else if (c === '{') depth++;
+    else if (c === '}') {
+      depth--;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+interface DetailBlob {
+  listId?: unknown; state?: unknown; municipality?: unknown; subject?: unknown; priceValue?: unknown;
+}
+
+/** UF/cidade/título/preço vêm do bloco que tem o mesmo listId do Product pedido. */
+function detailBlobFields(html: string, expectedId?: string): { uf: string | null; city: string | null; subject: string | null; priceValue: string | null } {
+  const none = { uf: null, city: null, subject: null, priceValue: null };
+  const flat = html.replace(/\\"/g, '"');
+  for (const m of flat.matchAll(/(?:window\.)?__[A-Z0-9_]+__\s*=\s*/g)) {
+    const raw = extractObject(flat, m.index! + m[0].length);
+    if (!raw) continue;
+    let parsed: unknown;
+    try { parsed = JSON.parse(raw); } catch { continue; }
+    if (!parsed || typeof parsed !== 'object') continue;
+    const blob = parsed as DetailBlob;
+    if (blob.listId == null || (expectedId !== undefined && String(blob.listId) !== expectedId)) continue;
+    const state = typeof blob.state === 'string' && /^[A-Z]{2}$/.test(blob.state) ? blob.state : null;
+    return {
+      uf: state,
+      city: firstString(blob.municipality),
+      subject: firstString(blob.subject),
+      priceValue: firstString(blob.priceValue),
+    };
+  }
+  return none;
+}
+
 // A página de anúncio não traz os chunks RSC da busca; o Product JSON-LD é a
-// fonte estável. UF/cidade vêm do blob embutido, cujas aspas aparecem escapadas.
+// fonte estável. UF/cidade vêm do blob embutido com o mesmo listId do produto.
 export function parseOlxDetailPage(html: string, expectedId?: string): OlxAd | null {
   const products: JsonLdProduct[] = [];
   for (const m of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
@@ -284,11 +338,7 @@ export function parseOlxDetailPage(html: string, expectedId?: string): OlxAd | n
   const product = products.find((p) => expectedId === undefined || String(p.identifier) === expectedId) ?? null;
   if (!product || product.identifier == null) return null;
 
-  const flat = html.replace(/\\"/g, '"');
-  const uf = flat.match(/"state"\s*:\s*"([A-Z]{2})"/)?.[1] ?? null;
-  const city = flat.match(/"municipality"\s*:\s*"([^"\\]+)"/)?.[1] ?? null;
-  const subject = flat.match(/"subject"\s*:\s*"([^"\\]+)"/)?.[1] ?? null;
-  const priceValue = flat.match(/"priceValue"\s*:\s*"([^"\\]+)"/)?.[1] ?? null;
+  const { uf, city, subject, priceValue } = detailBlobFields(html, expectedId);
   // JSON-LD aceita image como string, ImageObject ou array. O parse não pode
   // lançar só porque o anúncio veio com uma foto em vez de uma lista delas.
   const imageField = product.image;
