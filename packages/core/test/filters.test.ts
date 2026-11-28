@@ -30,6 +30,13 @@ describe('passesRequireWords', () => {
     expect(passesRequireWords('Moto G32 64GB', ['moto g'])).toBe(true);
   });
 
+  it('hífen e símbolos não impedem a casa: grafia do anúncio e do watch são equivalentes', () => {
+    expect(passesRequireWords('iPhone-15 Pro', ['iphone 15'])).toBe(true);
+    expect(passesRequireWords('iPhone 15 Pro', ['iphone-15'])).toBe(true);
+    expect(passesRequireWords('LG-K10 32gb', ['lg k10'])).toBe(true);
+    expect(passesRequireWords('PS/500 console', ['ps5'])).toBe(false);
+  });
+
   it('termo vazio não autoriza tudo', () => {
     expect(passesRequireWords('PS4 Slim', ['', '   '])).toBe(false);
   });
