@@ -15,6 +15,8 @@ export interface UpsertOpts {
 export interface UpsertResult {
   id: number;
   transition: 'new' | 'repriced' | 'unchanged';
+  /** Status gravado pelo upsert: a pipeline usa para não reativar lifecycle terminal. */
+  status: ListingStatus;
 }
 
 export function upsertFromSource(db: Db, input: ListingInput, opts: UpsertOpts): UpsertResult {
@@ -48,7 +50,7 @@ export function upsertFromSource(db: Db, input: ListingInput, opts: UpsertOpts):
     }).returning({ id: listings.id }).get();
     const id = inserted.id;
     db.insert(pricePoints).values({ listingId: id, askingCents: input.askingCents, observedAt: opts.seenAt }).run();
-    return { id, transition: 'new' };
+    return { id, transition: 'new', status: 'new' };
   }
 
   const priceChanged = existing.askingCents !== input.askingCents;
@@ -63,6 +65,7 @@ export function upsertFromSource(db: Db, input: ListingInput, opts: UpsertOpts):
   const lifecycle: ListingStatus | null =
     existing.status === 'shortlisted' || existing.status === 'ignored' || existing.status === 'bought'
       ? existing.status : null;
+  const status = lifecycle ?? (transition as ListingStatus);
   db.update(listings).set({
     url: input.url,
     title: input.title,
@@ -75,7 +78,7 @@ export function upsertFromSource(db: Db, input: ListingInput, opts: UpsertOpts):
     sellerRef: input.sellerRef ?? existing.sellerRef,
     publishedAt: input.publishedAt ?? existing.publishedAt,
     lastSeenAt: opts.seenAt,
-    status: lifecycle ?? (transition as ListingStatus),
+    status,
     monitorId: opts.monitorId ?? existing.monitorId,
     fingerprintId: opts.fingerprintId ?? existing.fingerprintId,
     grade: opts.grade ?? existing.grade,
@@ -87,7 +90,7 @@ export function upsertFromSource(db: Db, input: ListingInput, opts: UpsertOpts):
   if (priceChanged) {
     db.insert(pricePoints).values({ listingId: existing.id, askingCents: input.askingCents, observedAt: opts.seenAt }).run();
   }
-  return { id: existing.id, transition };
+  return { id: existing.id, transition, status };
 }
 
 export function getListing(db: Db, listingId: number) {

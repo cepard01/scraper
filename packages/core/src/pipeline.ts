@@ -96,6 +96,11 @@ export async function runMonitor(deps: PipelineDeps, monitor: SearchMonitor): Pr
       else if (upsert.transition === 'repriced') summary.repriced++;
       else { summary.unchanged++; continue; }
 
+      // Comprado/ignorado é lifecycle terminal do operador. O upsert acima ainda
+      // registra preço e lastSeenAt, mas a passada não pode revalorar, reabrir a
+      // oportunidade nem entregar outro push por causa de reprice.
+      if (upsert.status === 'bought' || upsert.status === 'ignored') continue;
+
       const dupeCands = findRecentCrossSource(db, input.source, new Date(deps.now().getTime() - 72 * 3_600_000), listFingerprintIdsByCategory(db, product.category));
       const dupeId = product.matched ? findDupe(dupeCands, { title: input.title, askingCents: input.askingCents }) : null;
       if (dupeId && dupeId !== upsert.id) {
