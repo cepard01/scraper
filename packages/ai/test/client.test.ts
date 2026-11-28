@@ -180,6 +180,32 @@ describe('createAi.triage', () => {
     expect(n).toBe(antes);
   });
 
+  it('falha de reparo não é curada pelo veredito salvo via regex', async () => {
+    let n = 0;
+    const post: HttpPost = async () => {
+      n++;
+      return n % 2 === 1
+        ? result(200, `lixo { "listingId": ${(n + 1) / 2}, "verdict": "pass", "reasons": ["ok"] } fim`)
+        : result(500, 'boom');
+    };
+    const ports = memoryPorts();
+    const ai = createAi(base(post, { ...ports, maxAttempts: 1 }));
+
+    for (let k = 1; k <= 3; k++) {
+      const out = await ai.triage([item(k, `iPhone ${k}`)]);
+      expect(out.get(k)?.verdict).toBe('pass'); // regex salva a primeira resposta
+    }
+    expect(n).toBe(6);
+    expect(ports.entries.filter((e) => e.status === 'failed')).toHaveLength(3);
+    // Três reparos pagos que falharam abrem o circuito, mesmo com veredito salvo.
+    expect(ai.state().circuitOpenUntil['triage.batch']).toBe(NOW.getTime() + 900_000);
+
+    const antes = n;
+    const blocked = await ai.triage([item(4, 'iPhone 4')]);
+    expect(n).toBe(antes);
+    expect(blocked.get(4)?.reasons).toEqual(['ia-circuit']);
+  });
+
   it('429 vira retry com jitter e não derruba a triagem', async () => {
     const { post, calls } = postFrom([result(429, 'rate'), result(200, valid([1]))]);
     const ports = memoryPorts();
