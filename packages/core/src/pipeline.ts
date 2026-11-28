@@ -208,12 +208,14 @@ export async function runMonitor(deps: PipelineDeps, monitor: SearchMonitor): Pr
     }
 
     if (raws.length > 0 && !timedOut) markGone(db, deps.adapter.id, seenIds, deps.now(), monitor.id);
-    touchRun(db, monitor.id, deps.now(), summary.created + summary.repriced);
   } catch (err) {
     summary.outcome = 'failed';
     summary.error = (err as Error).message;
   }
 
+  // Mesmo uma passada falha consome a janela de cadência: sem isso o monitor
+  // volta a ficar due em todo tick e a fonte instável leva um storm de buscas.
+  touchRun(db, monitor.id, deps.now(), summary.created + summary.repriced);
   finishRun(db, runId, deps.now(), summary);
   return summary;
 }
