@@ -229,6 +229,7 @@ export function createAi(opts: AiOptions): AiClient {
 
     let parsed = parseVerdicts(first.text, expected);
     let repairedText: string | null = null;
+    let repairFailed = false;
     if (!parsed && remaining('triage.batch') > 0) {
       const repair = await call([
         ...messages,
@@ -241,6 +242,7 @@ export function createAi(opts: AiOptions): AiClient {
       } else {
         // O reparo também é uma chamada paga e uma falha real do gateway; sem isso
         // três quedas seguidas ali nunca abriam o circuito.
+        repairFailed = true;
         fail(repair.error, first.attempts + repair.attempts);
       }
     }
@@ -253,7 +255,10 @@ export function createAi(opts: AiOptions): AiClient {
       });
       return { kind: 'unparsed' };
     }
-    heal();
+    // O regex pode salvar o veredito da primeira resposta mesmo depois de um
+    // reparo pago ter falhado. Isso não cura o gateway: a falha precisa seguir
+    // contando para abrir o circuito depois de três quedas repetidas.
+    if (!repairFailed) heal();
     return { kind: 'answered', parsed };
   }
 
