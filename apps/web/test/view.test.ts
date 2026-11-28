@@ -45,10 +45,10 @@ describe('parseSettingsForm', () => {
   it('converte só os campos exibidos e deixa o resto para o merge do core', () => {
     const fd = new FormData();
     Object.entries({
-      delta: '0.85', deltaMode: 'measured', floorMarginPct: '0.4', floorMarginCents: '6000',
+      delta: '85', deltaMode: 'measured', floorMarginPct: '40', floorMarginCents: '6000',
       metaPerDayCents: '4000', metaDays: '14', metaStaleDays: '30', maxPriceCents: '200000000',
       digestHourLocal: '9', taxPct: '0', weight_profit: '0.45', weight_liquidity: '0.25',
-      weight_confidence: '0.15', weight_freshness: '0.15', fee_meli: '0.16', fee_olx: '0', fee_pagofio: '0.05',
+      weight_confidence: '0.15', weight_freshness: '0.15', fee_meli: '16', fee_olx: '0', fee_pagofio: '5',
     }).forEach(([k, v]) => fd.set(k, v));
     const patch = parseSettingsForm(fd);
     expect(patch).toMatchObject({
@@ -62,10 +62,10 @@ describe('parseSettingsForm', () => {
   it('não transforma campo vazio em zero silencioso', () => {
     const fd = new FormData();
     Object.entries({
-      delta: '0.85', deltaMode: 'fixed', floorMarginPct: '0.4', floorMarginCents: '6000',
+      delta: '85', deltaMode: 'fixed', floorMarginPct: '40', floorMarginCents: '6000',
       metaPerDayCents: '4000', metaDays: '14', metaStaleDays: '30', maxPriceCents: '200000000',
       digestHourLocal: '9', taxPct: '0', weight_profit: '0.45', weight_liquidity: '0.25',
-      weight_confidence: '0.15', weight_freshness: '0.15', fee_meli: '0.16', fee_olx: '0', fee_pagofio: '0.05',
+      weight_confidence: '0.15', weight_freshness: '0.15', fee_meli: '16', fee_olx: '0', fee_pagofio: '5',
     }).forEach(([k, v]) => fd.set(k, v));
     fd.set('floorMarginPct', '');
     expect(() => parseSettingsForm(fd)).toThrowError(/floorMarginPct deve ser número/);

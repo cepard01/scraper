@@ -32,6 +32,14 @@ describe('settings validados', () => {
     expect(() => loadSettings(db)).toThrow(/delta/);
   });
 
+  it('percentual fora de 0-1 é rejeitado na escrita', () => {
+    expect(() => setSettings(db, { taxPct: 16 })).toThrow(/taxPct/);
+    expect(() => setSettings(db, { delta: 1.5 })).toThrow(/delta/);
+    expect(() => setSettings(db, { platformFeePct: { ...DEFAULT_SETTINGS.platformFeePct, meli: 16 } })).toThrow(/meli/);
+    expect(() => setSettings(db, { weights: { ...DEFAULT_SETTINGS.weights, profit: 2 } })).toThrow(/profit/);
+    expect(loadSettings(db)).toEqual(DEFAULT_SETTINGS);
+  });
+
   it('fora da hora 0-23 é rejeitado', () => {
     expect(() => setSettings(db, { digestHourLocal: 24 })).toThrow(SettingsError);
     expect(loadSettings(db).digestHourLocal).toBe(9);
