@@ -198,11 +198,18 @@ export function rscAdToAd(ad: OlxFlightAd): OlxAd | null {
   const priceRaw = firstString(ad.priceValue, typeof ad.price === 'string' ? ad.price : null, ad.oldPrice) ?? '';
   const numericRaw = ad.price && typeof ad.price === 'object' && typeof ad.price.raw === 'number' ? ad.price.raw : null;
   const parsed = parsePriceBRL(priceRaw);
+  // O texto do anúncio é a fonte: "R$ 2.900" não pode virar R$ 1,00 porque um
+  // price.raw divergente veio no flight. Quando o texto não é preço (Grátis,
+  // troco, absurdo), o número não pode resgatá-lo — só falta de texto autoriza
+  // o fallback numérico.
+  const priceCents = parsed.ok ? parsed.cents
+    : parsed.reason === 'empty' && numericRaw !== null && numericRaw > 0 ? numericRaw
+      : undefined;
   return {
     externalId: String(ad.listId),
     title: ad.subject.trim(),
     priceRaw,
-    priceCents: numericRaw !== null && numericRaw > 0 ? numericRaw : parsed.ok ? parsed.cents : undefined,
+    priceCents,
     url: ad.url,
     city: firstString(ad.locationDetails?.municipality),
     uf: firstString(ad.locationDetails?.uf),
