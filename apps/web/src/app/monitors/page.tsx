@@ -2,12 +2,12 @@ import { loadConfig } from '@brique/core/config';
 import { createMonitorAction, deleteMonitorAction, setActiveMonitorAction, updateMonitorAction } from '../../actions';
 import { listMonitors } from '@brique/core/db/repo/monitors';
 import { webDb } from '../../db';
+import { SUPPORTED_SOURCES } from '../../sources';
 import { dateTime, notice } from '../../view';
 
 export const dynamic = 'force-dynamic';
 
 const CATEGORIES = ['celular', 'notebook', 'console', 'bicicleta', 'autopeca', 'outro'] as const;
-const SOURCES = ['olx', 'meli', 'enjoei', 'facebook'] as const;
 
 type Search = { error?: string | string[]; ok?: string | string[] };
 
@@ -20,12 +20,12 @@ export default async function MonitorsPage({ searchParams }: { searchParams: Pro
     <>
       <h1>Monitores</h1>
       {msg && <p className={msg.bad ? 'bad' : 'good'}>{msg.text}</p>}
-      <p className="muted">Cadência mínima: 15 minutos (proteção contra bloqueio de IP).</p>
+      <p className="muted">Cadência mínima: 15 minutos (proteção contra bloqueio de IP). Fontes com adapter no worker: {SUPPORTED_SOURCES.join(', ')}.</p>
 
       <h2>Novo</h2>
       <form action={createMonitorAction}>
         <label>Rótulo<input name="label" placeholder="iphone 12 usado" required /></label>
-        <label>Fonte<select name="source">{SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+        <label>Fonte<select name="source">{SUPPORTED_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
         <label>Termo<input name="query" placeholder="iphone 12" required /></label>
         <label>Categoria<select name="category"><option value="">—</option>{CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
         <label>Intervalo (min)<input name="intervalMinutes" type="number" min="15" defaultValue="30" required /></label>
@@ -44,7 +44,10 @@ export default async function MonitorsPage({ searchParams }: { searchParams: Pro
                   <input type="hidden" name="id" value={m.id} />
                   <input type="hidden" name="active" value={String(m.active)} />
                   <label>Rótulo<input name="label" defaultValue={m.label} /></label>
-                  <label>Fonte<select name="source" defaultValue={m.source}>{SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+                  <label>Fonte<select name="source" defaultValue={m.source}>
+                    {!SUPPORTED_SOURCES.some((s) => s === m.source) && <option value={m.source}>{m.source} (sem adapter)</option>}
+                    {SUPPORTED_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select></label>
                   <label>Termo<input name="query" defaultValue={m.query} /></label>
                   <label>Categoria<select name="category" defaultValue={m.category ?? ''}><option value="">—</option>{CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
                   <label>Intervalo<input name="intervalMinutes" type="number" min="15" defaultValue={m.intervalMinutes} /></label>

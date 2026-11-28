@@ -8,11 +8,11 @@ import { parsePriceBRL } from '@brique/core/money';
 import { actions as coreActions, type ActionResult } from '@brique/core/repo/actions';
 import type { MonitorWrite } from '@brique/core/db/repo/monitors';
 import type { Category, SourceId } from '@brique/core/types';
+import { SUPPORTED_SOURCES } from './sources';
 import { webDb } from './db';
 import { parseSettingsForm } from './settings-form';
 
 const CATEGORIES: Category[] = ['celular', 'notebook', 'console', 'bicicleta', 'autopeca', 'outro'];
-const SOURCES: SourceId[] = ['olx', 'meli', 'enjoei', 'facebook'];
 
 function int(fd: FormData, key: string): number {
   const raw = String(fd.get(key) ?? '');
@@ -37,7 +37,7 @@ function date(fd: FormData, key: string): Date {
 
 function source(fd: FormData): SourceId {
   const value = String(fd.get('source') ?? '') as SourceId;
-  if (!SOURCES.includes(value)) throw new Error('fonte inválida');
+  if (!SUPPORTED_SOURCES.includes(value)) throw new Error('fonte inválida');
   return value;
 }
 
