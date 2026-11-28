@@ -118,7 +118,7 @@ describe('actions', () => {
     expect(actions.setSettings(db, { floorMarginPct: 0.4 })).toEqual({ ok: true });
     expect(loadSettings(db).floorMarginPct).toBe(0.4);
     expect(actions.setSettings(db, { floorMarginPct: -1 }))
-      .toEqual({ ok: false, error: 'settings inválidos: floorMarginPct' });
+      .toEqual({ ok: false, error: 'floorMarginPct deve estar entre 0 e 1 (fração; 16% = 0.16)' });
     expect(loadSettings(db).floorMarginPct).toBe(0.4);
   });
 });

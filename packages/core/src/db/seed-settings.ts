@@ -103,8 +103,24 @@ export function loadSettings(db: Db): Settings {
   return parse({ ...DEFAULT_SETTINGS, ...found });
 }
 
+// SettingsSchema aceita 0+ para não invalidar valor legado já gravado; a
+// escrita, porém, nunca pode transformar "16" (16%) numa taxa de 1600%.
+function assertPatchPct(patch: Partial<Settings>): void {
+  const bounded = (key: string, value: number | undefined): void => {
+    if (value !== undefined && (value < 0 || value > 1)) {
+      throw new SettingsError(`${key} deve estar entre 0 e 1 (fração; 16% = 0.16)`);
+    }
+  };
+  bounded('delta', patch.delta);
+  bounded('floorMarginPct', patch.floorMarginPct);
+  bounded('taxPct', patch.taxPct);
+  for (const [key, value] of Object.entries(patch.weights ?? {})) bounded(`weights.${key}`, value);
+  for (const [key, value] of Object.entries(patch.platformFeePct ?? {})) bounded(`platformFeePct.${key}`, value);
+}
+
 /** Atualiza um subconjunto de settings, preservando o resto e validando o resultado. */
 export function setSettings(db: Db, patch: Partial<Settings>): Settings {
+  assertPatchPct(patch);
   const next = parse({ ...loadSettings(db), ...patch });
   const now = new Date();
   for (const { key, value } of settingsToRows(next)) {
