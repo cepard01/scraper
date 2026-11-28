@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { loadSettings } from '@brique/core/db/client-helpers';
+import { latestValuationFor } from '@brique/core/db/repo/valuations';
 import { parsePriceBRL } from '@brique/core/money';
 import { actions as coreActions, type ActionResult } from '@brique/core/repo/actions';
 import type { MonitorWrite } from '@brique/core/db/repo/monitors';
@@ -91,13 +92,20 @@ export async function markFavoriteAction(fd: FormData): Promise<void> {
 export async function recordPurchaseAction(fd: FormData): Promise<void> {
   const listingId = int(fd, 'listingId');
   const fpRaw = String(fd.get('fingerprintId') ?? '').trim();
-  attempt(`/listing/${listingId}`, () => coreActions.recordPurchase(webDb(), {
+  const fingerprintId = fpRaw === '' ? null : Number(fpRaw);
+  const db = webDb();
+  // Espelha o CLI: a mediana da valuation do anúncio é congelada no recibo.
+  // Buscar no banco (em vez de aceitar um hidden field) evita referência
+  // adulterada e mantém o delta medido quando o painel registra a compra.
+  const refMedianCents = fingerprintId === null ? null : latestValuationFor(db, fingerprintId)?.medianCents ?? null;
+  attempt(`/listing/${listingId}`, () => coreActions.recordPurchase(db, {
     label: String(fd.get('label') ?? '').trim(),
     category: category(fd) ?? 'outro',
     paidCents: cents(fd, 'paid'),
     boughtAt: date(fd, 'boughtAt'),
     listingId,
-    fingerprintId: fpRaw === '' ? null : Number(fpRaw),
+    fingerprintId,
+    refMedianCents,
   }));
 }
 
