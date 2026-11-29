@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { openDb, migrateDb, type Db } from '@brique/core/db/client';
-import { DEFAULT_SETTINGS, seedSettings, setAiPaused } from '@brique/core/db/client-helpers';
+import { DEFAULT_SETTINGS, seedSettings, setAiPaused, setSettings } from '@brique/core/db/client-helpers';
 import { getOrCreateFingerprint } from '@brique/core/db/repo/fingerprints';
 import { upsertFromSource } from '@brique/core/db/repo/listings';
 import { insertOpportunity } from '@brique/core/db/repo/opportunities';
@@ -193,6 +193,21 @@ describe('queries das rotas', () => {
     }]);
 
     expect(getSettingsView(db).aiQueued).toBe(1);
+  });
+
+  it('/settings expõe o delta medido por categoria quando há amostras', () => {
+    seedSettings(db, DEFAULT_SETTINGS);
+    setSettings(db, { deltaMode: 'measured' });
+    for (let i = 0; i < 20; i += 1) {
+      const id = insertPurchase(db, {
+        label: `par ${i}`, category: 'celular', paidCents: 90_000, boughtAt: T0, refMedianCents: 100_000,
+      });
+      recordSale(db, { purchaseId: id, soldCents: 120_000, platform: 'olx', soldAt: T1 }, DEFAULT_SETTINGS);
+    }
+
+    const view = getSettingsView(db);
+    expect(view.deltas.celular).toMatchObject({ delta: 1.2, mode: 'measured', samples: 20 });
+    expect(view.deltas.notebook).toMatchObject({ delta: DEFAULT_SETTINGS.delta, mode: 'fixed', samples: 0 });
   });
 
   it('/inventory e /pnl herdam stale e itens realizados do core', () => {
