@@ -8,6 +8,11 @@ describe('formatadores das rotas', () => {
     expect(money(-1_000)).toBe('-R$ 10,00');
     expect(money(null)).toBe('n/d');
     expect(pct(0.345)).toBe('35%');
+    // 28,5% em binário é 28,4999...: arredondar por Math.round daria 28%.
+    expect(pct(0.285)).toBe('29%');
+    expect(pct(285_000 / 1_000_000)).toBe('29%');
+    expect(pct(0.575)).toBe('58%');
+    expect(pct(-0.285)).toBe('-29%');
     expect(pct(null)).toBe('n/d');
   });
 

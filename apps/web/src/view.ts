@@ -1,8 +1,11 @@
 import { formatBRL } from '@brique/core/money';
 import type { AlertStatus } from '@brique/core/types';
 
+const PCT_FORMAT = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 });
+
 export const money = (cents: number | null): string => cents === null ? 'n/d' : formatBRL(cents);
-export const pct = (value: number | null): string => value === null ? 'n/d' : `${Math.round(value * 100)}%`;
+// Math.round(value * 100) herda o erro binário: 0.285 vira 28,4999... e cai para 28%.
+export const pct = (value: number | null): string => value === null ? 'n/d' : PCT_FORMAT.format(value);
 
 export function dateTime(value: Date | null, tz: string): string {
   if (!value) return '—';
