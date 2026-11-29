@@ -31,6 +31,7 @@ const fmtPct = (v: number): string => `${Math.round(v * 100)}%`;
 
 export function checkSourceHealth(db: Db, source: SourceId): SourceHealth {
   const rows = db.select({
+    outcome: runs.outcome,
     created: runs.created,
     fetched: runs.fetched,
     unmatched: runs.unmatched,
@@ -45,7 +46,14 @@ export function checkSourceHealth(db: Db, source: SourceId): SourceHealth {
 
   if (rows.length === 0) return { degraded: false, reason: null, detail: 'sem passadas' };
 
-  if (rows.length >= ZERO_NEW_RUNS && rows.slice(0, ZERO_NEW_RUNS).every((r) => r.created === 0)) {
+  // Uma passada failed não mede o mercado nem o parser: fetched/created zerados
+  // são ausência de observação, não três passadas seguidas sem anúncio novo.
+  const measurable = rows.filter((r) => r.outcome !== 'failed');
+  if (measurable.length === 0) {
+    return { degraded: false, reason: null, detail: 'sem passadas concluidas' };
+  }
+
+  if (measurable.length >= ZERO_NEW_RUNS && measurable.slice(0, ZERO_NEW_RUNS).every((r) => r.created === 0)) {
     return {
       degraded: true,
       reason: 'zero-novos',
@@ -53,7 +61,7 @@ export function checkSourceHealth(db: Db, source: SourceId): SourceHealth {
     };
   }
 
-  const [latest, ...baseline] = rows;
+  const [latest, ...baseline] = measurable;
   if (latest === undefined || baseline.length < YIELD_WINDOW) {
     return { degraded: false, reason: null, detail: `passadas insuficientes para yield (${rows.length})` };
   }
