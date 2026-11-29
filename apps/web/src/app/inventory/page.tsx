@@ -1,3 +1,4 @@
+import { localDateKey } from '@brique/core/alerts';
 import { loadConfig } from '@brique/core/config';
 import { loadSettings } from '@brique/core/db/client-helpers';
 import { deltaFor } from '@brique/core/valuation/delta';
@@ -37,7 +38,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   <input type="hidden" name="purchaseId" value={r.purchase.id} />
                   <label>Vendido (R$)<input name="sold" placeholder="0,00" required /></label>
                   <label>Plataforma<select name="platform"><option value="meli">meli</option><option value="olx">olx</option><option value="pagofio">pagofio</option></select></label>
-                  <label>Data<input name="soldAt" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></label>
+                  <label>Data<input name="soldAt" type="date" defaultValue={localDateKey(new Date(), cfg.tz)} required /></label>
                   <button type="submit">Registrar venda</button>
                 </form>
               </td>

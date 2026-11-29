@@ -8,6 +8,7 @@ import type { Db } from '@brique/core/db/client';
 import type { ListingInput, ParsedProduct, Valuation } from '@brique/core/types';
 
 const state = vi.hoisted(() => ({ db: null as Db | null }));
+vi.mock('@brique/core/config', () => ({ loadConfig: () => ({ tz: 'America/Sao_Paulo' }) }));
 vi.mock('../apps/web/src/db', () => ({ webDb: () => state.db! }));
 
 import { recordPurchaseAction } from '../apps/web/src/actions';
