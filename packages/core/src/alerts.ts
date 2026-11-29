@@ -27,6 +27,36 @@ export function localDateKey(at: Date, tz: string): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+// Relógio de parede na tz, expresso como se fosse UTC: a diferença para o
+// instante real é o offset da zona naquele momento (inclui DST).
+function wallClockUtc(at: Date, tz: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(at);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? '0');
+  return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+}
+
+/** Converte `YYYY-MM-DD` de input[type=date] em meio-dia local da tz de exibição. */
+export function localDateAtNoon(dateKey: string, tz: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) throw new Error(`data inválida: ${dateKey}`);
+  const [year, month, day] = match.slice(1).map(Number) as [number, number, number];
+  const target = Date.UTC(year, month - 1, day, 12);
+  const probe = new Date(target);
+  if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
+    throw new Error(`data inválida: ${dateKey}`);
+  }
+  let guess = probe;
+  for (let i = 0; i < 3; i += 1) {
+    const next = new Date(target - (wallClockUtc(guess, tz) - guess.getTime()));
+    if (next.getTime() === guess.getTime()) break;
+    guess = next;
+  }
+  return guess;
+}
+
 // Silent hours are a suppression, not an omission: the caller must write the
 // suppressed row. An alert swallowed without a record is indistinguishable from
 // a broken system, which is exactly the accusation a missing push earns.

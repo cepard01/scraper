@@ -2,6 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { localDateAtNoon } from '@brique/core/alerts';
+import { loadConfig } from '@brique/core/config';
 import { loadSettings } from '@brique/core/db/client-helpers';
 import { getFingerprintById } from '@brique/core/db/repo/fingerprints';
 import { getListing } from '@brique/core/db/repo/listings';
@@ -30,10 +32,12 @@ function cents(fd: FormData, key: string): number {
 
 function date(fd: FormData, key: string): Date {
   const raw = String(fd.get(key) ?? '');
-  // input[type=date] é dia local; meio-dia UTC evita o dia anterior na tz de exibição.
-  const value = new Date(`${raw}T12:00:00Z`);
-  if (Number.isNaN(value.getTime())) throw new Error(`${key} inválida`);
-  return value;
+  // input[type=date] é dia local da TZ_DISPLAY, não meia-noite UTC.
+  try {
+    return localDateAtNoon(raw, loadConfig().tz);
+  } catch {
+    throw new Error(`${key} inválida (${raw || 'vazio'})`);
+  }
 }
 
 function source(fd: FormData): SourceId {

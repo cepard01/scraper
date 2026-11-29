@@ -1,3 +1,4 @@
+import { localDateKey } from '@brique/core/alerts';
 import { loadConfig } from '@brique/core/config';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -100,7 +101,7 @@ export default async function ListingPage({
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select></label>
           <label>Pago (R$)<input name="paid" defaultValue={(d.askingCents / 100).toFixed(2).replace('.', ',')} required /></label>
-          <label>Comprado em<input name="boughtAt" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></label>
+          <label>Comprado em<input name="boughtAt" type="date" defaultValue={localDateKey(new Date(), cfg.tz)} required /></label>
           <button type="submit">Registrar</button>
         </form>
       )}
