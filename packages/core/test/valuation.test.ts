@@ -106,6 +106,29 @@ describe('valueFingerprint', () => {
     expect(res.valuation.confidence).toBe('low');
   });
 
+  it('usa pool agnóstico quando o trim reduz os exatos abaixo de três', () => {
+    const anchor = getOrCreateFingerprint(db, product);
+    const sibling = getOrCreateFingerprint(db, { ...product, variant: '256gb-desbloqueado' });
+    const seenAt = new Date('2026-10-01T12:00:00Z');
+    [100_000, 105_000, 1_000_000].forEach((ask, i) => {
+      upsertFromSource(db, listing(`exact-${i}`, ask), {
+        parserVersion: 'olx-1', fingerprintId: anchor.id, seenAt,
+      });
+    });
+    [95_000, 96_000, 97_000, 98_000, 99_000].forEach((ask, i) => {
+      upsertFromSource(db, listing(`sib-${i}`, ask), {
+        parserVersion: 'olx-1', fingerprintId: sibling.id, seenAt,
+      });
+    });
+
+    const res = valueFingerprint(db, anchor.id, {
+      settings: DEFAULT_SETTINGS, now: NOW, provider: localAskingProvider, category: 'celular',
+    });
+    expect(res.valuation.variantAgnostic).toBe(true);
+    expect(res.valuation.sampleSize).toBeGreaterThanOrEqual(5);
+    expect(res.sampleGate).toBe('ok');
+  });
+
   it('sem comparaveis devolve null e gate insufficient', () => {
     const fp = getOrCreateFingerprint(db, product);
     const res = valueFingerprint(db, fp.id, { settings: DEFAULT_SETTINGS, now: NOW, provider: localAskingProvider, category: 'celular' });
