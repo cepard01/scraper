@@ -96,7 +96,6 @@ export default async function ListingPage({
       ) : (
         <form action={recordPurchaseAction}>
           <input type="hidden" name="listingId" value={d.id} />
-          <input type="hidden" name="fingerprintId" value={d.fingerprintId ?? ''} />
           <label>Rótulo<input name="label" defaultValue={d.title} required /></label>
           <label>Categoria<select name="category" defaultValue={CATEGORIES.includes(d.category as typeof CATEGORIES[number]) ? d.category! : 'outro'}>
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}

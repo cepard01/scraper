@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDb, migrateDb } from '@brique/core/db/client-helpers';
 import { getOrCreateFingerprint } from '@brique/core/db/repo/fingerprints';
-import { upsertFromSource } from '@brique/core/db/repo/listings';
+import { setFingerprint, upsertFromSource } from '@brique/core/db/repo/listings';
 import { insertValuation } from '@brique/core/db/repo/valuations';
 import { purchases } from '@brique/core/db/schema';
 import type { Db } from '@brique/core/db/client';
@@ -21,8 +21,12 @@ const input: ListingInput = {
   description: '', askingCents: 120_000, askingRaw: 'R$ 1.200,00', city: 'Curitiba', uf: 'PR',
   imageUrls: [], sellerRef: null, publishedAt: null,
 };
-const valuation = (fingerprintId: number): Valuation => ({
-  fingerprintId, sampleSize: 5, medianCents: 120_000, p25Cents: 110_000, p75Cents: 130_000,
+const otherProduct: ParsedProduct = {
+  category: 'notebook', brand: 'dell', model: 'xps 13',
+  variant: 'i7-16gb', grade: 'A', matched: true,
+};
+const valuation = (fingerprintId: number, medianCents = 120_000): Valuation => ({
+  fingerprintId, sampleSize: 5, medianCents, p25Cents: medianCents - 10_000, p75Cents: medianCents + 10_000,
   fairGrossCents: 102_000, delta: 0.85, liquidityDays: 10, liquiditySource: 'category-default',
   confidence: 'med', variantAgnostic: false, computedAt: new Date('2026-10-01T12:00:00Z'),
 });
@@ -43,7 +47,6 @@ describe('recordPurchaseAction', () => {
 
     const fd = new FormData();
     fd.set('listingId', String(listing.id));
-    fd.set('fingerprintId', String(fp.id));
     fd.set('label', 'iPhone 12 128GB');
     fd.set('category', 'celular');
     fd.set('paid', '980,00');
@@ -52,5 +55,30 @@ describe('recordPurchaseAction', () => {
     // next/cache só existe dentro do request; a escrita acontece antes dele.
     await recordPurchaseAction(fd).catch(() => undefined);
     expect(db.select().from(purchases).all()[0]?.refMedianCents).toBe(120_000);
+  });
+
+  it('ignora fingerprint e categoria ocultos quando o anuncio foi reclassificado', async () => {
+    const db = state.db!;
+    const oldFp = getOrCreateFingerprint(db, product);
+    const newFp = getOrCreateFingerprint(db, otherProduct);
+    const listing = upsertFromSource(db, input, {
+      parserVersion: 'test', fingerprintId: oldFp.id, seenAt: new Date('2026-10-01T12:00:00Z'),
+    });
+    setFingerprint(db, listing.id, newFp.id, 'A');
+    insertValuation(db, oldFp.id, valuation(oldFp.id, 120_000), []);
+    insertValuation(db, newFp.id, valuation(newFp.id, 300_000), []);
+
+    const fd = new FormData();
+    fd.set('listingId', String(listing.id));
+    fd.set('fingerprintId', String(oldFp.id)); // valor velho renderizado antes da reclassificação
+    fd.set('label', 'iPhone 12 128GB');
+    fd.set('category', 'celular'); // categoria velha do mesmo formulário
+    fd.set('paid', '980,00');
+    fd.set('boughtAt', '2026-10-01');
+
+    await recordPurchaseAction(fd).catch(() => undefined);
+    expect(db.select().from(purchases).all()[0]).toMatchObject({
+      fingerprintId: newFp.id, category: 'notebook', refMedianCents: 300_000,
+    });
   });
 });

@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { loadSettings } from '@brique/core/db/client-helpers';
+import { getFingerprintById } from '@brique/core/db/repo/fingerprints';
+import { getListing } from '@brique/core/db/repo/listings';
 import { latestValuationFor } from '@brique/core/db/repo/valuations';
 import { parsePriceBRL } from '@brique/core/money';
 import { actions as coreActions, type ActionResult } from '@brique/core/repo/actions';
@@ -91,22 +93,29 @@ export async function markFavoriteAction(fd: FormData): Promise<void> {
 
 export async function recordPurchaseAction(fd: FormData): Promise<void> {
   const listingId = int(fd, 'listingId');
-  const fpRaw = String(fd.get('fingerprintId') ?? '').trim();
-  const fingerprintId = fpRaw === '' ? null : Number(fpRaw);
-  const db = webDb();
-  // Espelha o CLI: a mediana da valuation do anúncio é congelada no recibo.
-  // Buscar no banco (em vez de aceitar um hidden field) evita referência
-  // adulterada e mantém o delta medido quando o painel registra a compra.
-  const refMedianCents = fingerprintId === null ? null : latestValuationFor(db, fingerprintId)?.medianCents ?? null;
-  attempt(`/listing/${listingId}`, () => coreActions.recordPurchase(db, {
-    label: String(fd.get('label') ?? '').trim(),
-    category: category(fd) ?? 'outro',
-    paidCents: cents(fd, 'paid'),
-    boughtAt: date(fd, 'boughtAt'),
-    listingId,
-    fingerprintId,
-    refMedianCents,
-  }));
+  attempt(`/listing/${listingId}`, () => {
+    const db = webDb();
+    // Espelha o CLI: fingerprint, categoria e mediana vêm do anúncio no banco.
+    // Os campos ocultos do formulário podem estar obsoletos após uma
+    // reclassificação, e aceitá-los gravaria a compra no produto errado.
+    const listing = getListing(db, listingId);
+    if (!listing) throw new Error(`anúncio ${listingId} não existe`);
+    const fingerprintId = listing.fingerprintId;
+    const fp = fingerprintId === null ? null : getFingerprintById(db, fingerprintId);
+    if (fingerprintId !== null && !fp) {
+      throw new Error(`fingerprint ${fingerprintId} do anúncio ${listingId} não existe`);
+    }
+    const refMedianCents = fingerprintId === null ? null : latestValuationFor(db, fingerprintId)?.medianCents ?? null;
+    return coreActions.recordPurchase(db, {
+      label: String(fd.get('label') ?? '').trim(),
+      category: fp?.category ?? category(fd) ?? 'outro',
+      paidCents: cents(fd, 'paid'),
+      boughtAt: date(fd, 'boughtAt'),
+      listingId,
+      fingerprintId,
+      refMedianCents,
+    });
+  });
 }
 
 export async function createMonitorAction(fd: FormData): Promise<void> {
