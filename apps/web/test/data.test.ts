@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { openDb, migrateDb, type Db } from '@brique/core/db/client';
 import { DEFAULT_SETTINGS, seedSettings, setAiPaused, setSettings } from '@brique/core/db/client-helpers';
 import { getOrCreateFingerprint } from '@brique/core/db/repo/fingerprints';
-import { upsertFromSource } from '@brique/core/db/repo/listings';
+import { setFingerprint, upsertFromSource } from '@brique/core/db/repo/listings';
 import { insertOpportunity } from '@brique/core/db/repo/opportunities';
 import { insertDealAlert } from '@brique/core/db/repo/alerts';
 import { pushAiDeferred } from '@brique/core/db/repo/ai';
@@ -138,6 +138,20 @@ describe('queries das rotas', () => {
     expect(detail.priceSeries).toHaveLength(3);
     expect(detail.purchase).toMatchObject({ status: 'sold', paidCents: 100_000 });
     expect(getListingDetail(db, 9999)).toBeNull();
+  });
+
+  it('/listing/[id] não mostra valuation de fingerprint antigo após reclassificação', () => {
+    const { a } = seed();
+    const fresh = getOrCreateFingerprint(db, {
+      category: 'notebook', brand: 'dell', model: 'xps 13', variant: 'i7-16gb',
+      grade: 'A', matched: true,
+    });
+    setFingerprint(db, a.id, fresh.id, 'A');
+
+    const detail = getListingDetail(db, a.id)!;
+    expect(detail.valuation).toBeNull();
+    expect(detail.comparables).toEqual([]);
+    expect(getDeals(db)[0]).toMatchObject({ sampleSize: 0, confidence: 'none' });
   });
 
   it('/ usa P&L do core e saúde de fonte sem recalcular margem', () => {
