@@ -52,7 +52,7 @@ export function setDealAlertAction(
   action: AlertAction,
   opts: { at: Date; snoozeUntil?: Date | null },
 ): void {
-  if (action === 'snoozed' && opts.snoozeUntil === undefined) {
+  if (action === 'snoozed' && (opts.snoozeUntil === undefined || opts.snoozeUntil === null)) {
     throw new Error('snooze exige snoozeUntil');
   }
   db.update(dealAlerts).set({
