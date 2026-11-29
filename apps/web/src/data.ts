@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { loadConfig } from '@brique/core/config';
 import { loadSettings } from '@brique/core/db/client-helpers';
 import type { Db } from '@brique/core/db/client';
@@ -153,23 +153,30 @@ export function getListingDetail(db: Db, listingId: number): ListingDetail | nul
   }).from(opportunities).where(eq(opportunities.listingId, listingId))
     .orderBy(desc(opportunities.id)).limit(1).get() ?? null;
 
-  const valuation = opportunity?.valuationId
+  const valuationId = opportunity?.valuationId ?? null;
+  const listingFingerprintId = listing.fingerprintId;
+  // Mesmo guard de listShortlistedRanked: depois de uma reclassificação, a
+  // valuation antiga descreve outro produto e não pode virar referência aqui.
+  const valuation = valuationId !== null && listingFingerprintId !== null
     ? db.select({
         sampleSize: valuations.sampleSize, medianCents: valuations.medianCents,
         p25Cents: valuations.p25Cents, p75Cents: valuations.p75Cents,
         fairGrossCents: valuations.fairGrossCents, delta: valuations.delta,
         liquidityDays: valuations.liquidityDays, liquiditySource: valuations.liquiditySource,
         confidence: valuations.confidence, computedAt: valuations.computedAt,
-      }).from(valuations).where(eq(valuations.id, opportunity.valuationId)).get() ?? null
+      }).from(valuations).where(and(
+        eq(valuations.id, valuationId),
+        eq(valuations.fingerprintId, listingFingerprintId),
+      )).get() ?? null
     : null;
 
-  const comparables = opportunity?.valuationId
+  const comparables = valuation !== null && valuationId !== null
     ? db.select({
         listingId: comparableRefs.listingId, title: listings.title,
         askingCents: comparableRefs.askingCents, role: comparableRefs.role,
       }).from(comparableRefs)
         .innerJoin(listings, eq(listings.id, comparableRefs.listingId))
-        .where(eq(comparableRefs.valuationId, opportunity.valuationId))
+        .where(eq(comparableRefs.valuationId, valuationId))
         .all()
     : [];
 
