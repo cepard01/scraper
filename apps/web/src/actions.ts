@@ -24,8 +24,8 @@ function int(fd: FormData, key: string): number {
   return value;
 }
 
-function cents(fd: FormData, key: string): number {
-  const parsed = parsePriceBRL(String(fd.get(key) ?? ''));
+function cents(fd: FormData, key: string, maxCents: number): number {
+  const parsed = parsePriceBRL(String(fd.get(key) ?? ''), { maxCents });
   if (!parsed.ok) throw new Error(`${key}: ${parsed.reason}`);
   return parsed.cents;
 }
@@ -98,6 +98,7 @@ export async function recordPurchaseAction(fd: FormData): Promise<void> {
   const listingId = int(fd, 'listingId');
   attempt(`/listing/${listingId}`, () => {
     const db = webDb();
+    const settings = loadSettings(db);
     // Espelha o CLI: fingerprint, categoria e mediana vêm do anúncio no banco.
     // Os campos ocultos do formulário podem estar obsoletos após uma
     // reclassificação, e aceitá-los gravaria a compra no produto errado.
@@ -112,7 +113,7 @@ export async function recordPurchaseAction(fd: FormData): Promise<void> {
     return coreActions.recordPurchase(db, {
       label: String(fd.get('label') ?? '').trim(),
       category: fp?.category ?? category(fd) ?? 'outro',
-      paidCents: cents(fd, 'paid'),
+      paidCents: cents(fd, 'paid', settings.maxPriceCents),
       boughtAt: date(fd, 'boughtAt'),
       listingId,
       fingerprintId,
@@ -156,12 +157,13 @@ export async function deleteMonitorAction(fd: FormData): Promise<void> {
 export async function recordSaleAction(fd: FormData): Promise<void> {
   attempt('/inventory', () => {
     const db = webDb();
+    const settings = loadSettings(db);
     return coreActions.recordSale(db, {
       purchaseId: int(fd, 'purchaseId'),
-      soldCents: cents(fd, 'sold'),
+      soldCents: cents(fd, 'sold', settings.maxPriceCents),
       platform: String(fd.get('platform') ?? '').trim(),
       soldAt: date(fd, 'soldAt'),
-    }, loadSettings(db));
+    }, settings);
   });
 }
 
