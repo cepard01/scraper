@@ -2,13 +2,12 @@ import { loadConfig } from '@brique/core/config';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { recordPurchaseAction } from '../../../actions';
+import { CATEGORIES } from '../../../categories';
 import { getListingDetail } from '../../../data';
 import { webDb } from '../../../db';
 import { alertText, breakdownText, dateTime, money, notice, pct, verdictText } from '../../../view';
 
 export const dynamic = 'force-dynamic';
-
-const CATEGORIES = ['celular', 'notebook', 'console', 'bicicleta', 'autopeca', 'outro'] as const;
 
 type Search = { error?: string | string[]; ok?: string | string[] };
 

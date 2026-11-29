@@ -1,5 +1,6 @@
 import { loadConfig } from '@brique/core/config';
 import { loadSettings } from '@brique/core/db/client-helpers';
+import { deltaFor } from '@brique/core/valuation/delta';
 import { recordSaleAction } from '../../actions';
 import { getInventory } from '../../data';
 import { webDb } from '../../db';
@@ -28,7 +29,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
             <tr key={r.purchase.id}>
               <td>{r.purchase.label}<br /><small className="muted">{dateOnly(r.purchase.boughtAt, cfg.tz)}</small></td>
               <td>{money(r.totalCostCents)}</td>
-              <td>{money(r.referenceCents)}<br /><small className="muted">delta {pct(settings.delta)}</small></td>
+              <td>{money(r.referenceCents)}<br /><small className="muted">delta {pct(deltaFor(db, r.purchase.category, settings).delta)}</small></td>
               <td>{r.purchase.status}{r.stale ? <span className="bad"> · encalhado</span> : null}</td>
               <td>{r.daysHeld}</td>
               <td>
