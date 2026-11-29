@@ -31,7 +31,11 @@ export function valueFingerprint(db: Db, fingerprintId: number, opts: ValueOpts)
   const windowDays = opts.windowDays ?? 90;
   const base = { fingerprintId, windowDays, now: opts.now, excludeListingId: opts.excludeListingId };
   const exact = opts.provider.collect(db, { ...base, variantAgnostic: false });
-  const useAgnostic = exact.length < 3;
+  // A decisão pelo pool agnóstico tem de usar o que sobra do trim: três exatos
+  // com um outlier aparado deixam dois, e a mediana ficaria presa a uma amostra
+  // insuficiente mesmo existindo comparáveis do mesmo modelo na variante vizinha.
+  const exactKept = keepFlags(exact.map((c) => c.askingCents), 0.1).filter(Boolean).length;
+  const useAgnostic = exactKept < 3;
   const raw = useAgnostic ? opts.provider.collect(db, { ...base, variantAgnostic: true }) : exact;
 
   const values = raw.map((c) => c.askingCents);
