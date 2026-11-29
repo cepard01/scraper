@@ -118,12 +118,18 @@ export function markGone(db: Db, source: SourceId, seenExternalIds: string[], no
   const scoped = monitorId === undefined ? undefined : eq(listings.monitorId, monitorId);
   const active = db.select({ externalId: listings.externalId, id: listings.id })
     .from(listings)
-    .where(and(eq(listings.source, source), scoped, ne(listings.status, 'gone'), ne(listings.status, 'bought')))
+    .where(and(
+      eq(listings.source, source), scoped,
+      ne(listings.status, 'gone'), ne(listings.status, 'bought'), ne(listings.status, 'ignored'),
+    ))
     .all();
   const seen = new Set(seenExternalIds);
   const missing = active.filter((r) => !seen.has(r.externalId));
   for (const r of missing) {
-    db.update(listings).set({ status: 'gone', lastSeenAt: now }).where(eq(listings.id, r.id)).run();
+    // `now` é o instante em que a ausência foi detectada, não um avistamento.
+    // Reescrever lastSeenAt aqui devolveria anúncios velhos à janela de
+    // comparáveis e inflaria a liquidez de mercado.
+    db.update(listings).set({ status: 'gone' }).where(eq(listings.id, r.id)).run();
   }
   return missing.length;
 }
