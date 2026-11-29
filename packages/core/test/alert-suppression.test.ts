@@ -110,6 +110,13 @@ describe('supressões com registro', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('snooze exige prazo mesmo quando null é passado explicitamente', () => {
+    expect(() => setDealAlertAction(db, 1, 'snoozed', { at: NOW, snoozeUntil: null }))
+      .toThrow('snooze exige snoozeUntil');
+    expect(() => setDealAlertAction(db, 1, 'snoozed', { at: NOW }))
+      .toThrow('snooze exige snoozeUntil');
+  });
+
   it('comprado ou ignorado encerram o anúncio permanentemente', async () => {
     for (const action of ['taken', 'ignored'] as const) {
       const id = newMonitor();
