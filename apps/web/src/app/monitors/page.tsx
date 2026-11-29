@@ -1,13 +1,12 @@
 import { loadConfig } from '@brique/core/config';
 import { createMonitorAction, deleteMonitorAction, setActiveMonitorAction, updateMonitorAction } from '../../actions';
 import { listMonitors } from '@brique/core/db/repo/monitors';
+import { CATEGORIES } from '../../categories';
 import { webDb } from '../../db';
 import { SUPPORTED_SOURCES } from '../../sources';
 import { dateTime, notice } from '../../view';
 
 export const dynamic = 'force-dynamic';
-
-const CATEGORIES = ['celular', 'notebook', 'console', 'bicicleta', 'autopeca', 'outro'] as const;
 
 type Search = { error?: string | string[]; ok?: string | string[] };
 

@@ -1,15 +1,16 @@
+import { MEASURED_MIN_SALES } from '@brique/core/valuation/delta';
 import { getConfigStatus, getSettingsView } from '../../data';
 import { webDb } from '../../db';
 import { setSettingsAction } from '../../actions';
 import { pctField } from '../../settings-form';
-import { notice } from '../../view';
+import { notice, pct } from '../../view';
 
 export const dynamic = 'force-dynamic';
 
 type Search = { error?: string | string[]; ok?: string | string[] };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const { settings: s, config, aiQueued } = getSettingsView(webDb(), getConfigStatus());
+  const { settings: s, config, aiQueued, deltas } = getSettingsView(webDb(), getConfigStatus());
   const msg = notice(await searchParams);
 
   return (
@@ -40,6 +41,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <label>Taxi PagoFio (%)<input name="fee_pagofio" defaultValue={pctField(s.platformFeePct.pagofio ?? 0)} /></label>
         <button type="submit">Salvar</button>
       </form>
+
+      <h2>Delta efetivo por categoria</h2>
+      <p className="muted">O medido só entra em uso com {MEASURED_MIN_SALES} vendas com referência congelada; antes disso o fixo continua valendo.</p>
+      <table>
+        <thead><tr><th>Categoria</th><th>Fixo</th><th>Medido</th><th>Amostras</th><th>Em uso</th></tr></thead>
+        <tbody>{Object.entries(deltas).map(([category, d]) => (
+          <tr key={category}>
+            <td>{category}</td>
+            <td>{pct(s.delta)}</td>
+            <td>{d.mode === 'measured' ? pct(d.delta) : 'n/d'}</td>
+            <td>{d.samples}</td>
+            <td>{pct(d.delta)} {d.mode === 'measured' ? '(medido)' : '(fixo)'}</td>
+          </tr>
+        ))}</tbody>
+      </table>
 
       <h2>Ambiente (.env)</h2>
       <p className="muted">Segredos ficam no `.env` da raiz, fora do banco e fora desta tela. Valores nunca são devolvidos ao navegador — apenas se estão configurados.</p>

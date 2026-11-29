@@ -14,7 +14,9 @@ import { listShortlistedRanked, type RankedRow } from '@brique/core/db/repo/oppo
 import { listInventory } from '@brique/core/db/repo/giro';
 import { categoryStats, pnlSummary, realizedFor, stalePurchases } from '@brique/core/pnl';
 import { checkSourceHealth, type SourceHealth } from '@brique/core/source-health';
-import type { AlertStatus, Settings } from '@brique/core/types';
+import type { AlertStatus, Category, Settings } from '@brique/core/types';
+import { deltaFor } from '@brique/core/valuation/delta';
+import { CATEGORIES } from './categories';
 
 export interface ConfigStatus {
   ntfyConfigured: boolean;
@@ -220,6 +222,12 @@ export function getPnl(db: Db, tz: string, now = new Date(), settings = loadSett
   };
 }
 
+export type DeltaView = ReturnType<typeof deltaFor>;
+
 export function getSettingsView(db: Db, config: ConfigStatus = NO_CONFIG) {
-  return { settings: loadSettings(db), config, aiQueued: countAiDeferred(db) };
+  const settings = loadSettings(db);
+  const deltas = Object.fromEntries(
+    CATEGORIES.map((category) => [category, deltaFor(db, category, settings)]),
+  ) as Record<Category, DeltaView>;
+  return { settings, config, aiQueued: countAiDeferred(db), deltas };
 }

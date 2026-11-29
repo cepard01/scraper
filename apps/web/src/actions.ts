@@ -10,11 +10,10 @@ import { parsePriceBRL } from '@brique/core/money';
 import { actions as coreActions, type ActionResult } from '@brique/core/repo/actions';
 import type { MonitorWrite } from '@brique/core/db/repo/monitors';
 import type { Category, SourceId } from '@brique/core/types';
+import { CATEGORIES } from './categories';
 import { SUPPORTED_SOURCES } from './sources';
 import { webDb } from './db';
 import { parseSettingsForm } from './settings-form';
-
-const CATEGORIES: Category[] = ['celular', 'notebook', 'console', 'bicicleta', 'autopeca', 'outro'];
 
 function int(fd: FormData, key: string): number {
   const raw = String(fd.get(key) ?? '');
