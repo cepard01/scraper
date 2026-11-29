@@ -2,8 +2,10 @@ import { count, eq } from 'drizzle-orm';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { openDb, migrateDb } from '../src/db/client';
 import type { Db } from '../src/db/client';
+import { DEFAULT_SETTINGS } from '../src/db/seed-settings';
 import { upsertFromSource, markGone, findComparables, findRecentCrossSource, setFingerprint, setStatus, setEligible, attachDupe } from '../src/db/repo/listings';
 import { createMonitor } from '../src/db/repo/monitors';
+import { liquidityFor } from '../src/valuation/liquidity';
 import { fingerprints, listings, pricePoints } from '../src/db/schema';
 import type { ListingInput, ListingStatus } from '../src/types';
 
@@ -127,6 +129,42 @@ describe('markGone / findComparables', () => {
     setStatus(db, a.id, 'bought');
     expect(markGone(db, 'olx', [], new Date('2026-10-02T12:00:00Z'))).toBe(0);
     expect(row(db, a.id).status).toBe('bought');
+  });
+
+  it('detecção de ausência não troca o último avistamento real', () => {
+    const fpId = fp(db, { key: 'k-last-seen' });
+    const t0 = new Date('2026-04-01T12:00:00Z');
+    const now = new Date('2026-11-10T12:00:00Z');
+    for (let i = 0; i < 5; i += 1) {
+      const a = upsertFromSource(db, input({ externalId: `old-${i}` }), {
+        parserVersion: 'olx-1', fingerprintId: fpId, seenAt: t0,
+      });
+      setFingerprint(db, a.id, fpId, 'B');
+    }
+
+    markGone(db, 'olx', [], now);
+
+    expect(row(db, 1).lastSeenAt.toISOString()).toBe(t0.toISOString());
+    expect(findComparables(db, fpId, { windowDays: 90, variantAgnostic: false, now })).toEqual([]);
+    expect(liquidityFor(db, fpId, 'celular', DEFAULT_SETTINGS, now))
+      .toEqual({ days: 10, source: 'category-default' });
+  });
+
+  it('ignored não vira gone nem ressuscita quando reaparece', () => {
+    const t0 = new Date('2026-10-01T12:00:00Z');
+    const t1 = new Date('2026-10-02T12:00:00Z');
+    const t2 = new Date('2026-10-03T12:00:00Z');
+    const a = upsertFromSource(db, input({ externalId: 'ign-1' }), { parserVersion: 'olx-1', seenAt: t0 });
+    setStatus(db, a.id, 'ignored');
+
+    expect(markGone(db, 'olx', [], t1)).toBe(0);
+    expect(row(db, a.id).status).toBe('ignored');
+
+    const again = upsertFromSource(db, input({ externalId: 'ign-1', askingCents: 50_000 }), {
+      parserVersion: 'olx-1', seenAt: t2,
+    });
+    expect(again.id).toBe(a.id);
+    expect(row(db, a.id).status).toBe('ignored');
   });
 
   it('comparáveis exigem fingerprint e janela de 90 dias', () => {
