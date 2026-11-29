@@ -83,6 +83,18 @@ describe('buildSearchUrl', () => {
     expect(solto).not.toContain('iphone=');
     expect(solto).toContain('q=iphone+12');
   });
+
+  it('extraQuery nao sobrescreve busca/ordenacao nem duplica a pagina', () => {
+    const url = buildSearchUrl({
+      ...monitor, query: 'iphone 15',
+      params: { ...monitor.params, extraQuery: 'q=galaxy&sf=0&o=99&f=cond_new' },
+    }, 2);
+    const p = new URL(url).searchParams;
+    expect(p.getAll('q')).toEqual(['iphone 15']);
+    expect(p.getAll('sf')).toEqual(['1']);
+    expect(p.getAll('o')).toEqual(['2']);
+    expect(p.get('f')).toContain('cond_new');
+  });
 });
 
 // adsHtml e adapterDe estao no escopo do arquivo, nao dentro do describe de search: o
