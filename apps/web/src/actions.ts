@@ -95,8 +95,15 @@ export async function markFavoriteAction(fd: FormData): Promise<void> {
 }
 
 export async function recordPurchaseAction(fd: FormData): Promise<void> {
-  const listingId = int(fd, 'listingId');
-  attempt(`/listing/${listingId}`, () => {
+  let listingId = 0;
+  let path = '/deals';
+  try {
+    listingId = int(fd, 'listingId');
+    path = `/listing/${listingId}`;
+  } catch (e) {
+    return finish(path, { ok: false, error: e instanceof Error ? e.message : String(e) });
+  }
+  attempt(path, () => {
     const db = webDb();
     const settings = loadSettings(db);
     // Espelha o CLI: fingerprint, categoria e mediana vêm do anúncio no banco.
@@ -134,16 +141,18 @@ export async function createMonitorAction(fd: FormData): Promise<void> {
 }
 
 export async function updateMonitorAction(fd: FormData): Promise<void> {
-  const id = int(fd, 'id');
-  attempt('/monitors', () => coreActions.updateMonitor(webDb(), id, {
-    label: String(fd.get('label') ?? '').trim(),
-    source: source(fd),
-    query: String(fd.get('query') ?? '').trim(),
-    category: category(fd),
-    params: params(fd),
-    intervalMinutes: int(fd, 'intervalMinutes'),
-    active: fd.get('active') === 'true',
-  }));
+  attempt('/monitors', () => {
+    const id = int(fd, 'id');
+    return coreActions.updateMonitor(webDb(), id, {
+      label: String(fd.get('label') ?? '').trim(),
+      source: source(fd),
+      query: String(fd.get('query') ?? '').trim(),
+      category: category(fd),
+      params: params(fd),
+      intervalMinutes: int(fd, 'intervalMinutes'),
+      active: fd.get('active') === 'true',
+    });
+  });
 }
 
 export async function setActiveMonitorAction(fd: FormData): Promise<void> {
