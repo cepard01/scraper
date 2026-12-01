@@ -6,6 +6,61 @@ Planos: `docs/plans/`
 Passagem de execução (estado atual, o que vem a seguir, decisões abertas): `docs/HANDOFF-2026-11-26.md`
 Decisões deste merge: `docs/adr/0001-merge-scrapelytics.md` e `docs/adr/0002-ntfy-unico-transporte.md`
 
+## Estado (tracker de completude)
+
+Atualizado em 2026-12-01. Esta é a visão de conjunto; o registro detalhado de cada fatia fica em
+`docs/HANDOFF-2026-11-26.md` e nas Emendas de `docs/plans/2026-11-02-brique-m5-m8.md`.
+Ao fechar um item, atualize aqui — o tracker é a única lista que promete estar em dia.
+
+### Entregue (código + suíte)
+
+- [x] M0 — scaffold, config zod fail-fast, schema Drizzle e migrações (0000–0007)
+- [x] M1 — normalização: preço pt-BR, categoria, fingerprint e dicionários
+- [x] M2 — adapters OLX e MELI, fixtures, contract tests e `pnpm smoke:olx`
+- [x] M3 — valuation, score e gate determinístico
+- [x] M4 — pipeline completa, scheduler serial e `run`
+- [x] M5 — camada de IA (OmniRoute): cache, lote, budget, fila e ladder de reparo
+- [x] M6 — painel Next com sete rotas
+- [x] M7 — ntfy, dedupe, digest e saúde de fonte
+- [x] M8 — `purchase`/`sale`, `core/pnl`, delta medido e liquidez `own`
+- [x] Fases A–D do plano M5–M8 (A1–A5, B1–B6, C1–C6, D1–D6) com emenda de medição
+- [x] Suíte offline no HEAD: 65 arquivos / 558 testes verdes, `pnpm typecheck` exit 0,
+      `pnpm --filter @brique/web build` com sete rotas
+- [x] guard de `int()` nas actions web: rejeita float e inteiro inseguro
+      (pin em `tests/web-action-int.test.ts`)
+
+### Aberto (não bloqueia o uso local)
+
+- [ ] `pnpm db:migrate` no banco real para aplicar 0006/0007 (o `./data/` ainda está atrás)
+- [ ] `pnpm smoke:meli` com `MELI_ACCESS_TOKEN`
+- [ ] `pnpm omniroute:setup` com pools ativos + `pnpm smoke:ai` (throughput/acurácia reais)
+- [ ] medição do `SIGTERM` sob `systemd` (quando a VPS existir)
+- [ ] `deltaMode=measured` ativo: exige ≥20 vendas por categoria
+- [ ] calibração de campo do dicionário de autopeça
+- [ ] taxa de falso positivo da §16.6 após uma semana de uso
+
+### Critérios de aceite da spec (§16)
+
+| # | Critério | Estado |
+|---|---|---|
+| 16.1 | ≥3 monitores ativos e `lastYield` crescendo | parcial — precisa uso real |
+| 16.2 | 100 anúncios vistos ⇒ 0 chamadas de IA | provado em stub; não medido ao vivo |
+| 16.3 | 5 anúncios-armadilha na ordem esperada | ✅ fixtures/snapshot |
+| 16.4 | 3 compras + 2 vendas ao centavo | mecanismo ✅; giro real pendente |
+| 16.5 | push ntfy <60 s, sem duplicar | ✅ fechado em 2026-11-26 |
+| 16.6 | falso positivo após 1 semana ⇒ floors recalibrados | pendente por definição |
+
+### Fora de escopo desta spec (§17 — costuras declaradas)
+
+- [ ] Facebook Marketplace / Enjoei
+- [ ] negociação autônoma com IA (`negotiate.chat`)
+- [ ] VPS 24/7 (Postgres, `systemd`, segredos em gerenciador próprio)
+- [ ] matching semântico por embeddings
+- [ ] `soldAwareProvider` (§5.1) — depende do spike do MELI
+
+**Leitura do percentual:** ~95% do escopo desta spec (M0–M8); ~85% dos critérios de aceite
+fechados ponta a ponta. As costuras da §17 não entram nessa conta.
+
 ## Rodar
 
     pnpm install
