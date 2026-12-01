@@ -50,4 +50,21 @@ describe('parse de inteiros nas actions', () => {
     await expect(updateMonitorAction(fd)).rejects.toThrow(/^REDIRECT:\/monitors\?error=/);
     expect(nav.redirects[0]).toMatch(/id/);
   });
+
+  it('rejeita float e inteiro inseguro', async () => {
+    for (const bad of ['1.5', '9007199254740992']) {
+      nav.redirects.length = 0;
+      const fd = new FormData();
+      fd.set('id', bad);
+      fd.set('label', 'm');
+      fd.set('source', 'olx');
+      fd.set('query', 'q');
+      fd.set('category', '');
+      fd.set('params', '{}');
+      fd.set('intervalMinutes', '30');
+      fd.set('active', 'true');
+      await expect(updateMonitorAction(fd)).rejects.toThrow(/^REDIRECT:\/monitors\?error=/);
+      expect(nav.redirects[0]).toMatch(/id/);
+    }
+  });
 });

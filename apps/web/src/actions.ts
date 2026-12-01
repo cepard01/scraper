@@ -18,9 +18,11 @@ import { webDb } from './db';
 import { parseSettingsForm } from './settings-form';
 
 function int(fd: FormData, key: string): number {
-  const raw = String(fd.get(key) ?? '');
+  const raw = String(fd.get(key) ?? '').trim();
   const value = Number(raw);
-  if (!Number.isFinite(value)) throw new Error(`${key} deve ser número`);
+  // Ids e minutos são inteiros: float e inteiro fora da faixa segura do JS
+  // não são ids válidos e não podem chegar ao repositório como se fossem.
+  if (raw === '' || !Number.isSafeInteger(value)) throw new Error(`${key} deve ser inteiro`);
   return value;
 }
 
